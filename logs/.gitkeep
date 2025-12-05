@@ -1,0 +1,5 @@
+# This directory stores logs and execution data
+# - execution.log: Main execution log
+# - kill_switch.flag: Emergency kill switch flag (if active)
+# - status.json: Current system status (for dashboard)
+

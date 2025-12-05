@@ -1,0 +1,4 @@
+# This directory stores trained models
+# - toxicity_model.pkl: Trained toxicity classifier
+# - rl/: RL agent checkpoints and final models
+

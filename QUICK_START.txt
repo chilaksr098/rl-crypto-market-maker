@@ -1,0 +1,233 @@
+================================================================================
+MMX REAL - QUICK START DEMO CHECKLIST
+================================================================================
+
+This checklist walks you through running a complete demo using synthetic data.
+
+PREREQUISITES:
+- Python 3.10+
+- Virtual environment activated
+- All dependencies installed (pip install -r requirements.txt)
+
+================================================================================
+STEP 1: SETUP
+================================================================================
+
+1. Create virtual environment (if not already done):
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+2. Install dependencies:
+   pip install -r requirements.txt
+
+3. .env file is already configured for Kraken (no API keys needed for market data):
+   # Current setup uses Kraken - ready to collect real data immediately
+   # For trading, you would need API keys (testnet recommended)
+
+================================================================================
+STEP 2: COLLECT REAL MARKET DATA (RECOMMENDED)
+================================================================================
+
+Option A: Collect real data from Kraken (no API keys needed):
+   ./collect_kraken_data.sh
+
+   # Or manually
+   python -m src.data.ingest --symbol BTC/USDT --out_dir data/raw --max_duration 3600
+
+Expected output:
+   - data/raw/BTC_USDT_YYYYMMDD_HH.parquet files (created)
+
+Option B: Generate synthetic data for testing:
+   python -m src.data.synthetic_data --output data/synthetic/demo_data.parquet --hours 1
+
+Expected output:
+   - data/synthetic/demo_data.parquet (created)
+
+================================================================================
+STEP 3: TRAIN TOXICITY MODEL
+================================================================================
+
+Option A: Use Jupyter Notebook (Recommended):
+   jupyter notebook notebooks/train_toxicity.ipynb
+   # Run all cells in the notebook
+
+Option B: Quick training script (if implemented):
+   python -m src.models.toxicity_model --train --data_dir data/synthetic --output models/toxicity_model.pkl
+
+Expected output:
+   - models/toxicity_model.pkl (trained model)
+   - ROC-AUC score printed to console
+
+================================================================================
+STEP 4: TRAIN RL AGENT (QUICK DEMO)
+================================================================================
+
+Train RL agent for a few iterations (for full training, use more timesteps):
+
+   python -m src.agent.train --config configs/ppo_config.yaml --timesteps 10000 --output_dir models/rl/
+
+Expected output:
+   - models/rl/checkpoints/ (checkpoint files)
+   - models/rl/best/best_model.zip (best model)
+   - models/rl/final_model.zip (final model)
+   - Training progress in console
+
+Note: For production, train with --timesteps 200000 or more.
+
+================================================================================
+STEP 5: RUN PAPER TRADING (SANDBOX MODE)
+================================================================================
+
+Run paper trading with the trained model:
+
+   # With real data (Kraken)
+   python -m src.main paper_run \
+     --mode sandbox \
+     --symbol BTC/USDT \
+     --model models/rl/final_model.zip \
+     --data data/raw/BTC_USDT_*.parquet
+
+   # Or with synthetic data
+   python -m src.main paper_run \
+     --mode sandbox \
+     --symbol BTC/USDT \
+     --model models/rl/final_model.zip \
+     --data data/synthetic/demo_data.parquet
+
+Expected output:
+   - Console logs showing trading activity
+   - PnL, inventory, and toxicity updates
+   - logs/execution.log (execution logs)
+
+Press Ctrl+C to stop.
+
+================================================================================
+STEP 6: RUN BACKTEST
+================================================================================
+
+Run backtest to evaluate performance:
+
+   # With real data (Kraken) - recommended
+   python -m src.backtest.backtest \
+     --data data/raw/BTC_USDT_*.parquet \
+     --model models/rl/final_model.zip \
+     --output results/ \
+     --symbol BTC/USDT
+
+   # Or with synthetic data
+   python -m src.backtest.backtest \
+     --data data/synthetic/demo_data.parquet \
+     --model models/rl/final_model.zip \
+     --output results/ \
+     --symbol BTC/USDT
+
+Expected output:
+   - results/metrics.json (performance metrics)
+   - results/pnl.png (PnL chart)
+   - results/inventory.png (inventory chart)
+   - results/fills_heatmap.png (fill visualization)
+
+================================================================================
+STEP 7: VIEW DASHBOARD
+================================================================================
+
+Launch Streamlit dashboard:
+
+   streamlit run src/dashboard/dashboard_app.py --server.port 8501
+
+Or use the CLI:
+
+   python -m src.main dashboard --port 8501
+
+Expected output:
+   - Dashboard opens in browser at http://localhost:8501
+   - Shows real-time PnL, inventory, toxicity, orders, fills
+
+Note: Dashboard reads from logs/status.json. For live updates, ensure your
+trading loop writes status updates to this file.
+
+================================================================================
+EXPECTED OUTPUT FILES
+================================================================================
+
+After completing all steps, you should have:
+
+data/
+  synthetic/
+    demo_data.parquet          # Synthetic market data
+
+models/
+  toxicity_model.pkl           # Trained toxicity classifier
+  rl/
+    best/
+      best_model.zip           # Best RL model
+    checkpoints/               # Training checkpoints
+    final_model.zip            # Final RL model
+
+results/
+  metrics.json                 # Backtest metrics
+  pnl.png                      # PnL chart
+  inventory.png                # Inventory chart
+  fills_heatmap.png            # Fill visualization
+
+logs/
+  execution.log                # Execution logs
+  status.json                  # Current status (for dashboard)
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+1. Import errors:
+   - Ensure you're in the project root directory
+   - Check that all dependencies are installed
+   - Verify Python version is 3.10+
+
+2. Model not found errors:
+   - Ensure you've completed training steps (3 and 4)
+   - Check file paths are correct
+
+3. Data not found errors:
+   - Ensure you've generated synthetic data (step 2)
+   - Check file paths in commands
+
+4. Dashboard not updating:
+   - Ensure logs/status.json exists
+   - Check that paper_run is writing status updates
+
+================================================================================
+NEXT STEPS
+================================================================================
+
+1. Train on real market data (already configured for Kraken):
+   - Real data collection is ready: ./collect_kraken_data.sh
+   - Retrain toxicity model on real data
+   - Retrain RL agent on real data
+
+2. Test on testnet:
+   - Set up testnet API keys in .env
+   - Run: python -m src.main paper_run --mode testnet
+
+3. Evaluate performance:
+   - Run backtests on different market conditions
+   - Compare RL vs rule-based strategies
+   - Tune hyperparameters in configs/ppo_config.yaml
+
+4. Production deployment (CAUTION):
+   - Thoroughly test in sandbox/testnet first
+   - Set MMX_ALLOW_LIVE=true only when ready
+   - Monitor continuously
+   - Use kill switch if needed
+
+================================================================================
+SAFETY REMINDERS
+================================================================================
+
+- NEVER set MMX_ALLOW_LIVE=true without thorough testing
+- Always test in sandbox/testnet mode first
+- Use kill switch in emergencies: executor.emergency_kill_switch()
+- Monitor systems continuously in production
+- Understand exchange terms of service and regulations
+
+================================================================================
+
